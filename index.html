@@ -96,6 +96,8 @@ p{margin:0}
 .sizes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 .sz{height:44px;border-radius:12px;background:var(--panel);font-weight:700;transition:.2s}
 .sz:hover{background:var(--line)}
+.df .note{font-size:12px;color:var(--soft);margin:2px 0 10px;line-height:1.4}
+#checkout:disabled{opacity:.7;cursor:progress}
 .sz[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .row{display:flex;gap:10px}
 .add{flex:1;height:56px;border-radius:99px;background:var(--or);color:#fff;font-weight:800;font-size:16px;display:flex;align-items:center;justify-content:center;gap:10px;transition:transform .2s,background .2s}
@@ -325,7 +327,7 @@ footer .wrap{display:flex;gap:20px;flex-wrap:wrap;justify-content:space-between}
 <aside class="drawer" id="drawer" aria-label="Your bag">
  <div class="dh"><h2>Your bag</h2><button class="circ" id="closeBag" aria-label="Close bag" style="background:var(--panel)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
  <div class="items" id="items"></div>
- <div class="df"><div class="tot"><span>Subtotal</span><span id="sub">£0.00</span></div><button class="add" id="checkout">Checkout</button><p class="msg" id="coMsg" aria-live="polite"></p></div>
+ <div class="df"><div class="tot"><span>Subtotal</span><span id="sub">£0.00</span></div><p class="note">UK tracked delivery £4.95, added at checkout. Secure payment by Stripe: cards, Apple Pay and Google Pay.</p><button class="add" id="checkout">Checkout</button><p class="msg" id="coMsg" aria-live="polite"></p></div>
 </aside>
 
 <script>
@@ -435,13 +437,28 @@ document.addEventListener('click',e=>{
  else if(d.j!==undefined){const it=bag[+d.j];it.q+=+d.d;if(it.q<1)bag.splice(+d.j,1);save();renderBag()}
 });
 $('#bagBtn').onclick=()=>openBag(true);$('#closeBag').onclick=$('#scrim').onclick=()=>openBag(false);
-$('#checkout').onclick=()=>{$('#coMsg').textContent=bag.length?'Checkout goes live once the store is connected to its print partner.':'Add a sweatshirt first.'};
+$('#checkout').onclick=async()=>{
+ const btn=$('#checkout'),msg=$('#coMsg');
+ if(!bag.length){msg.textContent='Add a sweatshirt first.';return}
+ btn.disabled=true;btn.textContent='Opening secure checkout…';msg.textContent='';
+ try{
+  const r=await fetch('/.netlify/functions/checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:bag.map(({kind,a,b,s,q})=>({kind,a,b,s,q}))})});
+  const d=await r.json().catch(()=>({}));
+  if(r.ok&&d.url){location.href=d.url;return}
+  msg.textContent=d.error||'Checkout could not be started. Please try again.';
+ }catch(e){msg.textContent='Could not connect. Check your internet and try again.'}
+ btn.disabled=false;btn.textContent='Checkout';
+};
+
 document.addEventListener('keydown',e=>{if(e.key==='Escape')openBag(false)});
 [['#sStage','s'],['#cStage','c']].forEach(([sel,v])=>{let sx=null;const st=$(sel);st.addEventListener('pointerdown',e=>sx=e.clientX);st.addEventListener('pointerup',e=>{if(sx!==null&&Math.abs(e.clientX-sx)>50)go(v,e.clientX<sx?1:-1);sx=null})});
 
 [0,1].forEach(y=>ROLES.forEach((r,i)=>COLS.forEach((c,j)=>{const im=new Image();im.src=sImg(i,j,y)})));
 CH.forEach(p=>{const im=new Image();im.src=`img/cut-${p.id}.webp`});
 showS();showC();renderBag();
+{const q=new URLSearchParams(location.search);
+ if(q.has('paid')){bag=[];save();renderBag();openBag(true);$('#items').innerHTML='<p class="empty"><b>Thank you, your order is in.</b><br>A receipt is on its way to your email. Each sweatshirt is printed to order and posted with tracked UK delivery.</p>';history.replaceState(null,'',location.pathname)}
+ else if(q.has('cancelled')){openBag(true);$('#coMsg').textContent='Checkout cancelled. Your bag is still here.';history.replaceState(null,'',location.pathname)}}
 }
 </script>
 </body>
