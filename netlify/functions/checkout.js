@@ -31,9 +31,19 @@ const CH = [
   { id: 'f1', n: 'The Resident Doctor', c: 'Burnt Orange' },
 ];
 
+// Simple per-visitor limit: at most 8 checkout attempts per 10 minutes. Memory is per warm instance, so this is a
+// brake on floods rather than a hard wall; Stripe's own limits sit behind it.
+const WINDOW_MS = 10 * 60 * 1000, MAX_HITS = 8, hits = new Map();
+function tooMany(ip) {
+  const now = Date.now(), list = (hits.get(ip) || []).filter((t) => now - t < WINDOW_MS);
+  list.push(now); hits.set(ip, list);
+  if (hits.size > 5000) for (const [k, v] of hits) if (!v.some((t) => now - t < WINDOW_MS)) hits.delete(k);
+  return list.length > MAX_HITS;
+}
+
 const json = (status, body) => ({
   statusCode: status,
-  headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+  headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
   body: JSON.stringify(body),
 });
 
@@ -96,6 +106,17 @@ function encode(obj, prefix, out = []) {
 
 exports.handler = async (event) => {
   if (event.httpMethod !== 'POST') return json(405, { error: 'Use POST.' });
+
+  // Only our own pages may start a checkout (blocks other sites calling this from a visitor's browser).
+  const origin = event.headers.origin || event.headers.Origin || '';
+  if (origin && origin !== SITE && origin !== 'https://www.averymedicaltime.com' && !/^http:\/\/localhost(:\d+)?$/.test(origin)) {
+    return json(403, { error: 'Not allowed.' });
+  }
+  const ctype = String(event.headers['content-type'] || event.headers['Content-Type'] || '');
+  if (!ctype.toLowerCase().startsWith('application/json')) return json(415, { error: 'Bad request.' });
+  if (String(event.body || '').length > 20000) return json(413, { error: 'Bad request.' });
+  const ip = event.headers['x-nf-client-connection-ip'] || String(event.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'unknown';
+  if (tooMany(ip)) return json(429, { error: 'Too many attempts. Please wait a few minutes and try again.' });
   const key = process.env.STRIPE_SECRET_KEY;
   if (!key) return json(503, { error: 'Payments are not switched on yet.' });
 

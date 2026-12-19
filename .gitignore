@@ -1,0 +1,20 @@
+# Secrets: never commit these
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+service-account*.json
+
+# Junk
+.DS_Store
+Thumbs.db
+*.log
+*.bak
+*.orig
+__pycache__/
+*.pyc
+node_modules/
+.netlify/

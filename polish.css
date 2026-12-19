@@ -1,0 +1,59 @@
+/* polish.css: finishing rules shared by every page. Loaded last so it sits on top of each page's own styles.
+   Rules use :where() where they should only fill gaps, so a page can still override them. */
+
+/* Brand tokens (hue-matched to the burnt orange #ec6a1f on warm black #120c09) */
+:root{
+  --ring:#ff8a3d;
+  --sel-bg:#ec6a1f;
+  --sel-ink:#120c09;
+  --shadow-tint:40 12 0;            /* ink, as r g b, so every shadow shares the brand hue */
+}
+
+/* Nothing scrolls sideways */
+html{overflow-x:clip;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{overflow-x:clip}
+:where(img,svg,video,canvas,iframe,embed,object){max-width:100%}
+:where(p,li,td,th,h1,h2,h3,h4,figcaption,blockquote,label,a){overflow-wrap:break-word}
+:where(table){max-width:100%}
+
+/* Keep the focus ring, on every interactive thing */
+:where(a,button,input,select,textarea,summary,[tabindex]):focus-visible{
+  outline:3px solid var(--ring);outline-offset:3px;border-radius:6px}
+
+/* Highlights stick out */
+::selection{background:var(--sel-bg);color:var(--sel-ink);text-shadow:none}
+
+/* Buttons stay on one line (labels are kept short enough to fit; cards and quiz answers are not buttons in this sense) */
+:where(.btn,.pill,.h-pill,.contact-btn,.bagbtn){white-space:nowrap}
+:where(.btn,.pill,.h-pill,.contact-btn,.bagbtn){max-width:100%}
+
+/* No thin, tiny text */
+:where(small,figcaption,.small,.note,.caption){font-size:max(.8125rem,13px)}
+:where(input,select,textarea){font-size:max(16px,1em)}   /* 16px stops iOS zooming into fields */
+
+/* Code: slashed zero, and edges that fade where content runs on */
+:where(code,pre,kbd,samp,.mono){font-variant-numeric:slashed-zero tabular-nums;font-feature-settings:"zero" 1}
+@property --fade-l{syntax:"<length>";inherits:false;initial-value:0px}
+@property --fade-r{syntax:"<length>";inherits:false;initial-value:28px}
+@keyframes fade-edges{
+  0%{--fade-l:0px;--fade-r:28px}
+  6%{--fade-l:28px;--fade-r:28px}
+  94%{--fade-l:28px;--fade-r:28px}
+  100%{--fade-l:28px;--fade-r:0px}
+}
+pre{overflow-x:auto;max-width:100%}
+@supports (animation-timeline:scroll()){
+  pre{
+    animation:fade-edges linear both;animation-timeline:scroll(self inline);
+    -webkit-mask-image:linear-gradient(90deg,transparent 0,rgb(0 0 0/.26) calc(var(--fade-l)*.2),rgb(0 0 0/.74) calc(var(--fade-l)*.55),#000 var(--fade-l),#000 calc(100% - var(--fade-r)),rgb(0 0 0/.74) calc(100% - var(--fade-r)*.55),rgb(0 0 0/.26) calc(100% - var(--fade-r)*.2),transparent 100%);
+            mask-image:linear-gradient(90deg,transparent 0,rgb(0 0 0/.26) calc(var(--fade-l)*.2),rgb(0 0 0/.74) calc(var(--fade-l)*.55),#000 var(--fade-l),#000 calc(100% - var(--fade-r)),rgb(0 0 0/.74) calc(100% - var(--fade-r)*.55),rgb(0 0 0/.26) calc(100% - var(--fade-r)*.2),transparent 100%);
+  }
+}
+
+/* Motion: smooth by default, still for people who ask for that */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
+}
+
+/* Honeypot field for forms: invisible to people, tempting to bots */
+.hp{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);opacity:0;pointer-events:none}
